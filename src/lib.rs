@@ -28,30 +28,62 @@ pub enum EventType {
 pub struct SimEvent {
     pub event_type: EventType,
     pub tick: u32,
-    pub severity: f32,      // 0.0-1.0
-    pub duration: u32,       // ticks
-    pub target: String,      // "all", "oracle1", "jc1", "forgemaster", or empty
+    pub severity: f32,  // 0.0-1.0
+    pub duration: u32,  // ticks
+    pub target: String, // "all", "oracle1", "jc1", "forgemaster", or empty
 }
 
 impl SimEvent {
     pub fn storm(tick: u32, severity: f32, duration: u32) -> Self {
-        Self { event_type: EventType::Storm, tick, severity, duration, target: "all".to_string() }
+        Self {
+            event_type: EventType::Storm,
+            tick,
+            severity,
+            duration,
+            target: "all".to_string(),
+        }
     }
     pub fn outage(tick: u32, severity: f32, duration: u32) -> Self {
-        Self { event_type: EventType::Outage, tick, severity, duration, target: String::new() }
+        Self {
+            event_type: EventType::Outage,
+            tick,
+            severity,
+            duration,
+            target: String::new(),
+        }
     }
     pub fn bug(tick: u32, severity: f32) -> Self {
-        Self { event_type: EventType::Bug, tick, severity, duration: 1, target: String::new() }
+        Self {
+            event_type: EventType::Bug,
+            tick,
+            severity,
+            duration: 1,
+            target: String::new(),
+        }
     }
     pub fn clear(tick: u32) -> Self {
-        Self { event_type: EventType::Clear, tick, severity: 0.2, duration: 1, target: "all".to_string() }
+        Self {
+            event_type: EventType::Clear,
+            tick,
+            severity: 0.2,
+            duration: 1,
+            target: "all".to_string(),
+        }
     }
 }
 
 impl EventType {
     pub fn is_negative(&self) -> bool {
-        matches!(self, EventType::Storm | EventType::Outage | EventType::Bug
-            | EventType::Security | EventType::DataLoss | EventType::Crash | EventType::Fog)
+        matches!(
+            self,
+            EventType::Storm
+                | EventType::Outage
+                | EventType::Bug
+                | EventType::Security
+                | EventType::DataLoss
+                | EventType::Crash
+                | EventType::Fog
+        )
     }
 
     pub fn name(&self) -> &'static str {
@@ -86,7 +118,12 @@ pub struct Sentiment {
 
 impl Default for Sentiment {
     fn default() -> Self {
-        Self { energy: 0.5, frustration: 0.5, tension: 0.5, confidence: 0.5 }
+        Self {
+            energy: 0.5,
+            frustration: 0.5,
+            tension: 0.5,
+            confidence: 0.5,
+        }
     }
 }
 
@@ -122,7 +159,7 @@ pub struct Pattern {
     pub trigger: String,
     pub response: String,
     pub outcome: String,
-    pub quality: f32,          // 0.0-1.0
+    pub quality: f32, // 0.0-1.0
     pub sentiment_before: Sentiment,
     pub sentiment_after: Sentiment,
     pub duration_ticks: u32,
@@ -145,7 +182,13 @@ pub struct Tile {
 }
 
 impl Tile {
-    pub fn new(id: &str, content: &str, tile_type: &str, source_pattern: &str, quality: f32) -> Self {
+    pub fn new(
+        id: &str,
+        content: &str,
+        tile_type: &str,
+        source_pattern: &str,
+        quality: f32,
+    ) -> Self {
         Self {
             id: id.to_string(),
             content: content.to_string(),
@@ -217,7 +260,11 @@ impl PatternExtractor {
         patterns.extend(self.extract_auto_resolves(&sorted));
 
         // Sort by quality descending
-        patterns.sort_by(|a, b| b.quality.partial_cmp(&a.quality).unwrap_or(std::cmp::Ordering::Equal));
+        patterns.sort_by(|a, b| {
+            b.quality
+                .partial_cmp(&a.quality)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         patterns
     }
@@ -249,16 +296,29 @@ impl PatternExtractor {
             patterns.push(Pattern {
                 id: self.next_id(),
                 pattern_type: PatternType::Response,
-                trigger: format!("{} at tick {} (severity: {:.2})", event.event_type.name(), event.tick, event.severity),
+                trigger: format!(
+                    "{} at tick {} (severity: {:.2})",
+                    event.event_type.name(),
+                    event.tick,
+                    event.severity
+                ),
                 response: format!("Fleet responded over {} ticks", event.duration),
-                outcome: if quality > 0.5 { "resolved".to_string() } else { "degraded".to_string() },
+                outcome: if quality > 0.5 {
+                    "resolved".to_string()
+                } else {
+                    "degraded".to_string()
+                },
                 quality,
                 sentiment_before: before,
                 sentiment_after: after,
                 duration_ticks: event.duration,
                 auto_resolved,
                 big_model_needed,
-                ships_involved: if event.target.is_empty() { vec!["all".to_string()] } else { vec![event.target.clone()] },
+                ships_involved: if event.target.is_empty() {
+                    vec!["all".to_string()]
+                } else {
+                    vec![event.target.clone()]
+                },
             });
         }
 
@@ -268,7 +328,10 @@ impl PatternExtractor {
     fn extract_escalations(&mut self, events: &[SimEvent]) -> Vec<Pattern> {
         let mut patterns = Vec::new();
 
-        let negatives: Vec<&SimEvent> = events.iter().filter(|e| e.event_type.is_negative()).collect();
+        let negatives: Vec<&SimEvent> = events
+            .iter()
+            .filter(|e| e.event_type.is_negative())
+            .collect();
 
         for i in 0..negatives.len().saturating_sub(1) {
             let gap = negatives[i + 1].tick.saturating_sub(negatives[i].tick);
@@ -279,8 +342,12 @@ impl PatternExtractor {
                 patterns.push(Pattern {
                     id: self.next_id(),
                     pattern_type: PatternType::Escalation,
-                    trigger: format!("{} followed by {} within {} ticks",
-                        negatives[i].event_type.name(), negatives[i+1].event_type.name(), gap),
+                    trigger: format!(
+                        "{} followed by {} within {} ticks",
+                        negatives[i].event_type.name(),
+                        negatives[i + 1].event_type.name(),
+                        gap
+                    ),
                     response: "Cascading failure pattern".to_string(),
                     outcome: "escalation detected".to_string(),
                     quality,
@@ -313,7 +380,11 @@ impl PatternExtractor {
                     patterns.push(Pattern {
                         id: self.next_id(),
                         pattern_type: PatternType::Recovery,
-                        trigger: format!("{} recovery after {} ticks", event.event_type.name(), offset),
+                        trigger: format!(
+                            "{} recovery after {} ticks",
+                            event.event_type.name(),
+                            offset
+                        ),
                         response: "Fleet returned to healthy sentiment".to_string(),
                         outcome: "full recovery".to_string(),
                         quality,
@@ -335,11 +406,18 @@ impl PatternExtractor {
     fn extract_auto_resolves(&mut self, events: &[SimEvent]) -> Vec<Pattern> {
         let mut patterns = Vec::new();
 
-        for event in events.iter().filter(|e| e.event_type.is_negative() && e.duration <= 5) {
+        for event in events
+            .iter()
+            .filter(|e| e.event_type.is_negative() && e.duration <= 5)
+        {
             patterns.push(Pattern {
                 id: self.next_id(),
                 pattern_type: PatternType::AutoResolve,
-                trigger: format!("{} (duration {} ticks)", event.event_type.name(), event.duration),
+                trigger: format!(
+                    "{} (duration {} ticks)",
+                    event.event_type.name(),
+                    event.duration
+                ),
                 response: "Wiki/expertise resolved without escalation".to_string(),
                 outcome: "auto-resolved".to_string(),
                 quality: 0.8, // auto-resolve is always high quality
@@ -369,40 +447,60 @@ pub struct TileConverter;
 impl TileConverter {
     /// Convert patterns to PLATO-compatible tiles
     pub fn convert(patterns: &[Pattern]) -> Vec<Tile> {
-        patterns.iter().enumerate().map(|(i, p)| {
-            let type_name = match p.pattern_type {
-                PatternType::Response => "response",
-                PatternType::Escalation => "escalation",
-                PatternType::AutoResolve => "auto_resolve",
-                PatternType::Recovery => "recovery",
-                PatternType::CrossShip => "cross_ship",
-            };
+        patterns
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let type_name = match p.pattern_type {
+                    PatternType::Response => "response",
+                    PatternType::Escalation => "escalation",
+                    PatternType::AutoResolve => "auto_resolve",
+                    PatternType::Recovery => "recovery",
+                    PatternType::CrossShip => "cross_ship",
+                };
 
-            let content = format!(
-                "[{}] {} → {} → {} (quality: {:.2}, duration: {} ticks)",
-                type_name, p.trigger, p.response, p.outcome, p.quality, p.duration_ticks
-            );
+                let content = format!(
+                    "[{}] {} → {} → {} (quality: {:.2}, duration: {} ticks)",
+                    type_name, p.trigger, p.response, p.outcome, p.quality, p.duration_ticks
+                );
 
-            let tags = vec![
-                format!("type:{}", type_name),
-                format!("quality:{:.1}", p.quality),
-                if p.auto_resolved { "auto_resolved".to_string() } else { "".to_string() },
-                if p.big_model_needed { "big_model".to_string() } else { "".to_string() },
-            ].into_iter().filter(|t| !t.is_empty()).collect();
+                let tags = vec![
+                    format!("type:{}", type_name),
+                    format!("quality:{:.1}", p.quality),
+                    if p.auto_resolved {
+                        "auto_resolved".to_string()
+                    } else {
+                        "".to_string()
+                    },
+                    if p.big_model_needed {
+                        "big_model".to_string()
+                    } else {
+                        "".to_string()
+                    },
+                ]
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .collect();
 
-            Tile::new(
-                &format!("tile-{}", i),
-                &content,
-                type_name,
-                &p.id,
-                p.quality,
-            ).with_tags(tags)
-        }).collect()
+                Tile::new(
+                    &format!("tile-{}", i),
+                    &content,
+                    type_name,
+                    &p.id,
+                    p.quality,
+                )
+                .with_tags(tags)
+            })
+            .collect()
     }
 
     /// Filter tiles by minimum quality threshold
     pub fn filter_by_quality(tiles: &[Tile], min_quality: f32) -> Vec<Tile> {
-        tiles.iter().filter(|t| t.quality >= min_quality).cloned().collect()
+        tiles
+            .iter()
+            .filter(|t| t.quality >= min_quality)
+            .cloned()
+            .collect()
     }
 
     /// Get statistics
@@ -410,19 +508,34 @@ impl TileConverter {
         let total = tiles.len();
         let avg_quality = if total > 0 {
             tiles.iter().map(|t| t.quality).sum::<f32>() / total as f32
-        } else { 0.0 };
+        } else {
+            0.0
+        };
 
-        let auto_resolved = tiles.iter().filter(|t| t.tags.contains(&"auto_resolved".to_string())).count();
-        let big_model = tiles.iter().filter(|t| t.tags.contains(&"big_model".to_string())).count();
+        let auto_resolved = tiles
+            .iter()
+            .filter(|t| t.tags.contains(&"auto_resolved".to_string()))
+            .count();
+        let big_model = tiles
+            .iter()
+            .filter(|t| t.tags.contains(&"big_model".to_string()))
+            .count();
 
-        let by_type: HashMap<String, usize> = tiles.iter()
-            .map(|t| (t.tile_type.clone(), 1))
-            .fold(HashMap::new(), |mut acc, (k, v)| {
+        let by_type: HashMap<String, usize> = tiles.iter().map(|t| (t.tile_type.clone(), 1)).fold(
+            HashMap::new(),
+            |mut acc, (k, v)| {
                 *acc.entry(k).or_insert(0) += v;
                 acc
-            });
+            },
+        );
 
-        TileStats { total, avg_quality, auto_resolved, big_model, by_type }
+        TileStats {
+            total,
+            avg_quality,
+            auto_resolved,
+            big_model,
+            by_type,
+        }
     }
 }
 
@@ -462,31 +575,51 @@ mod tests {
 
     #[test]
     fn test_sentiment_distance() {
-        let a = Sentiment { energy: 0.5, frustration: 0.5, tension: 0.5, confidence: 0.5 };
-        let b = Sentiment { energy: 0.7, frustration: 0.3, tension: 0.3, confidence: 0.7 };
+        let a = Sentiment {
+            energy: 0.5,
+            frustration: 0.5,
+            tension: 0.5,
+            confidence: 0.5,
+        };
+        let b = Sentiment {
+            energy: 0.7,
+            frustration: 0.3,
+            tension: 0.3,
+            confidence: 0.7,
+        };
         assert!(a.distance_to(&b) > 0.0);
         assert_eq!(a.distance_to(&a), 0.0);
     }
 
     #[test]
     fn test_sentiment_health() {
-        let healthy = Sentiment { energy: 0.7, frustration: 0.3, tension: 0.3, confidence: 0.7 };
+        let healthy = Sentiment {
+            energy: 0.7,
+            frustration: 0.3,
+            tension: 0.3,
+            confidence: 0.7,
+        };
         assert!(healthy.is_healthy());
 
-        let unhealthy = Sentiment { energy: 0.3, frustration: 0.8, tension: 0.8, confidence: 0.1 };
+        let unhealthy = Sentiment {
+            energy: 0.3,
+            frustration: 0.8,
+            tension: 0.8,
+            confidence: 0.1,
+        };
         assert!(!unhealthy.is_healthy());
     }
 
     #[test]
     fn test_extract_responses() {
         let mut ext = PatternExtractor::new();
-        ext.feed_events(&[
-            SimEvent::storm(0, 0.7, 40),
-            SimEvent::bug(50, 0.5),
-        ]);
+        ext.feed_events(&[SimEvent::storm(0, 0.7, 40), SimEvent::bug(50, 0.5)]);
 
         let patterns = ext.extract();
-        let responses: Vec<_> = patterns.iter().filter(|p| matches!(p.pattern_type, PatternType::Response)).collect();
+        let responses: Vec<_> = patterns
+            .iter()
+            .filter(|p| matches!(p.pattern_type, PatternType::Response))
+            .collect();
         assert!(!responses.is_empty());
     }
 
@@ -499,19 +632,23 @@ mod tests {
         ]);
 
         let patterns = ext.extract();
-        let escalations: Vec<_> = patterns.iter().filter(|p| matches!(p.pattern_type, PatternType::Escalation)).collect();
+        let escalations: Vec<_> = patterns
+            .iter()
+            .filter(|p| matches!(p.pattern_type, PatternType::Escalation))
+            .collect();
         assert!(!escalations.is_empty());
     }
 
     #[test]
     fn test_extract_auto_resolves() {
         let mut ext = PatternExtractor::new();
-        ext.feed_events(&[
-            SimEvent::bug(10, 0.3),
-        ]);
+        ext.feed_events(&[SimEvent::bug(10, 0.3)]);
 
         let patterns = ext.extract();
-        let auto: Vec<_> = patterns.iter().filter(|p| matches!(p.pattern_type, PatternType::AutoResolve)).collect();
+        let auto: Vec<_> = patterns
+            .iter()
+            .filter(|p| matches!(p.pattern_type, PatternType::AutoResolve))
+            .collect();
         assert!(!auto.is_empty());
         assert!(auto[0].auto_resolved);
     }
@@ -519,15 +656,28 @@ mod tests {
     #[test]
     fn test_extract_recoveries() {
         let mut ext = PatternExtractor::new();
-        let unhealthy = Sentiment { energy: 0.2, frustration: 0.8, tension: 0.8, confidence: 0.1 };
-        let healthy = Sentiment { energy: 0.7, frustration: 0.3, tension: 0.3, confidence: 0.7 };
+        let unhealthy = Sentiment {
+            energy: 0.2,
+            frustration: 0.8,
+            tension: 0.8,
+            confidence: 0.1,
+        };
+        let healthy = Sentiment {
+            energy: 0.7,
+            frustration: 0.3,
+            tension: 0.3,
+            confidence: 0.7,
+        };
 
         ext.feed_events(&[SimEvent::storm(0, 0.7, 10)]);
         ext.set_sentiment(0, unhealthy);
         ext.set_sentiment(15, healthy); // recovery at tick 15
 
         let patterns = ext.extract();
-        let recoveries: Vec<_> = patterns.iter().filter(|p| matches!(p.pattern_type, PatternType::Recovery)).collect();
+        let recoveries: Vec<_> = patterns
+            .iter()
+            .filter(|p| matches!(p.pattern_type, PatternType::Recovery))
+            .collect();
         assert!(!recoveries.is_empty());
     }
 
@@ -585,7 +735,8 @@ mod tests {
     #[test]
     fn test_tile_stats() {
         let tiles = vec![
-            Tile::new("1", "test", "response", "p1", 0.8).with_tags(vec!["auto_resolved".to_string()]),
+            Tile::new("1", "test", "response", "p1", 0.8)
+                .with_tags(vec!["auto_resolved".to_string()]),
             Tile::new("2", "test", "response", "p2", 0.6).with_tags(vec!["big_model".to_string()]),
             Tile::new("3", "test", "escalation", "p3", 0.4),
         ];
@@ -619,7 +770,10 @@ mod tests {
         ]);
 
         let patterns = ext.extract();
-        let escalations: Vec<_> = patterns.iter().filter(|p| matches!(p.pattern_type, PatternType::Escalation)).collect();
+        let escalations: Vec<_> = patterns
+            .iter()
+            .filter(|p| matches!(p.pattern_type, PatternType::Escalation))
+            .collect();
         assert!(escalations.is_empty());
     }
 
